@@ -3047,20 +3047,19 @@
         async function extractRouteFromImage(file) {
             let apiKey = await getGeminiApiKey(false);
             if (!apiKey) {
-                return { start: '', end: '', org: '', km: 0, error: 'NO_KEY' };
+                return { start: '', end: '', org: '', error: 'NO_KEY' };
             }
 
             const prepared = await prepareFileForGemini(file);
             if (!prepared) {
-                return { start: '', end: '', org: '', km: 0, error: 'UNSUPPORTED' };
+                return { start: '', end: '', org: '', error: 'UNSUPPORTED' };
             }
 
-            const prompt = `이 문서는 버스/쏠라티 배차 신청서입니다. 서식과 관계없이 아래 4가지 항목만 정확히 추출해 순수 JSON 객체로만 답하세요.
+            const prompt = `이 문서는 버스/쏠라티 배차 신청서입니다. 서식과 관계없이 아래 3가지 항목만 정확히 추출해 순수 JSON 객체로만 답하세요.
 1. "start": 출발지 (주소 또는 장소명. 없으면 "")
 2. "end": 도착지/목적지 (주소 또는 장소명. 경유지가 함께 적혀 있으면 자연스럽게 이어서 표기. 없으면 "")
-3. "org": 단체명과 총인원 (예: "OO복지관 (19명)". 단체명이 없고 개인 이용이면 "개인". 전화번호·이메일·신청자 자택주소 등 개인정보는 절대 포함하지 말 것)
-4. "km": 이동거리/운행거리 숫자만 정수 (km 단위 제외, 없으면 0)
-반드시 {"start":"","end":"","org":"","km":0} 형식만 출력하세요.`;
+3. "org": 단체명만 추출 (인원수 제외, 단체명이 없거나 개인 이용이면 반드시 "". 전화번호·이메일·신청자 성명 등 개인정보는 절대 포함하지 말 것)
+반드시 {"start":"","end":"","org":""} 형식만 출력하세요.`;
 
             const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
             let refreshedKeyOnce = false;
@@ -3094,12 +3093,12 @@
                                 apiKey = freshKey;
                                 continue;
                             }
-                            return { start: '', end: '', org: '', km: 0, error: 'AUTH_ERROR' };
+                            return { start: '', end: '', org: '', error: 'AUTH_ERROR' };
                         }
 
                         if (!res.ok) {
                             console.warn(`[${model}] 응답 오류:`, res.status);
-                            break; // 다음 모델로 자동 전환
+                            break;
                         }
 
                         const data = await res.json();
@@ -3110,8 +3109,7 @@
                         return {
                             start: String(parsed.start || '').trim(),
                             end: String(parsed.end || '').trim(),
-                            org: String(parsed.org || '').trim(),
-                            km: parseInt(parsed.km, 10) || 0
+                            org: String(parsed.org || '').trim()
                         };
                     } catch (err) {
                         console.warn(`[${model}] Gemini 분석 실패:`, err);
@@ -3120,7 +3118,7 @@
                 }
             }
 
-            return { start: '', end: '', org: '', km: 0, error: 'API_FAIL' };
+            return { start: '', end: '', org: '', error: 'API_FAIL' };
         }
 
         function onSelectDailyPhoto(vehicleName, selectEl) {
@@ -3134,12 +3132,10 @@
             const startInput = document.getElementById(`start_${vehicleName}`);
             const endInput = document.getElementById(`end_${vehicleName}`);
             const destInput = document.getElementById(`dest_${vehicleName}`);
-            const kmInput = document.getElementById(`km_${vehicleName}`);
 
             if (startInput) startInput.value = matched.start || '';
             if (endInput) endInput.value = matched.end || '';
             if (destInput) destInput.value = matched.org || '';
-            if (kmInput && matched.km > 0) kmInput.value = matched.km;
         }
 
         async function uploadDailyFile() {
@@ -3181,15 +3177,13 @@
                         url: url,
                         start: routeInfo.start || '',
                         end: routeInfo.end || '',
-                        org: routeInfo.org || '',
-                        km: routeInfo.km || 0
+                        org: routeInfo.org || ''
                     });
                     await docRef.set({ files: files });
 
                     logActivity('신청서추가', `[${currentDate}] 신청서 파일 업로드: ${file.name}`);
                     successCount++;
 
-                    // 여러 장 업로드 시 무료 분당 제한(RPM) 방지용 대기
                     if (selectedFiles.length > 1 && i < selectedFiles.length - 1) {
                         status.innerText = `⏳ ${progressTxt}완료! 다음 신청서 준비 중...`;
                         await new Promise(r => setTimeout(r, 4000));
@@ -3199,9 +3193,8 @@
                 if (noKeyWarn) {
                     status.innerText = `⚠️ 파일은 올라갔지만 API 키가 없습니다. 상단 ⚙️에서 키를 저장해주세요.`;
                 } else if (selectedFiles.length === 1 && lastRouteInfo && (lastRouteInfo.start || lastRouteInfo.end)) {
-                    const orgTxt = lastRouteInfo.org ? ` / ${lastRouteInfo.org}` : '';
-                    const kmTxt = lastRouteInfo.km > 0 ? ` (${lastRouteInfo.km}km)` : '';
-                    status.innerText = `✅ AI 인식 완료! [${lastRouteInfo.start || '?'} ➔ ${lastRouteInfo.end || '?'}${kmTxt}${orgTxt}]`;
+                    const orgTxt = lastRouteInfo.org ? ` / 단체명: ${lastRouteInfo.org}` : '';
+                    status.innerText = `✅ AI 인식 완료! [${lastRouteInfo.start || '?'} ➔ ${lastRouteInfo.end || '?'}${orgTxt}]`;
                 } else {
                     status.innerText = `✅ 신청서 ${successCount}건 업로드 및 AI 인식 완료!`;
                 }
