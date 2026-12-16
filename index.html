@@ -452,7 +452,7 @@
 
                 <div style="margin-top: 18px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
                     <h4 style="color: #0f172a; font-size: 0.96rem; margin-bottom: 6px;">🤖 AI 신청서 인식 (Gemini API 키)</h4>
-                    <div id="gemini-key-status" style="font-size: 0.78rem; font-weight: 800; color: #64748b; margin-bottom: 8px;">확인 중...</div>
+                    <div id="gemini-key-section" style="display: none; margin-top: 18px; padding-top: 15px; border-top: 1px dashed #cbd5e1;"></div>
                     <div class="form-group" style="margin-bottom: 8px;">
                         <input type="password" id="gemini-api-key-input" placeholder="새 API 키 붙여넣기 (AQ... 또는 AIza...)" autocomplete="off">
                     </div>
@@ -985,7 +985,16 @@
             document.getElementById('new-pw').value = '';
             document.getElementById('new-pw-confirm').value = '';
             document.getElementById('pw-modal-overlay').style.display = 'flex';
-            loadGeminiKeyStatus();
+
+            const keySec = document.getElementById('gemini-key-section');
+            if (keySec) {
+                if (currentUser === 'admin3') {
+                    keySec.style.display = 'block';
+                    loadGeminiKeyStatus();
+                } else {
+                    keySec.style.display = 'none';
+                }
+            }
         }
 
         async function getGeminiApiKey(forceRefresh = false) {
@@ -1024,6 +1033,8 @@
         }
 
         async function saveGeminiApiKey() {
+            if (currentUser !== 'admin3') return alert('관리자만 API 키를 변경할 수 있습니다.');
+
             const input = document.getElementById('gemini-api-key-input');
             const rawKey = (input.value || '').trim().replace(/^["']|["']$/g, '');
             if (!rawKey) return alert('Gemini API 키를 입력해주세요.');
